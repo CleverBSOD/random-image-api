@@ -1,6 +1,3 @@
-Exit code: 0
-Wall time: 1.2 seconds
-Output:
 <?php
 declare(strict_types=1);
 
@@ -118,4 +115,3 @@ function respondError(int $status, string $message): never
     echo json_encode(['error' => $message], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }
-
