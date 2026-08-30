@@ -1,0 +1,4 @@
+.env
+*.sqlite
+media/
+outputs/
