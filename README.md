@@ -1,6 +1,5 @@
 # 随机图 API（S3 兼容存储 / PHP / 数据库索引）
 
-接口只查询数据库索引，**每次访问不会列举 S3 对象，也不会读取图片文件**。独立的 `sync.php` 在离线任务中扫描 S3、补充图片方向并更新索引；它适合由 Cron 定时执行。支持 SQLite、MySQL 与 PostgreSQL（PDO）。
 
 ## 架构
 
@@ -121,6 +120,3 @@ curl -L 'https://your.domain/random?type=img&orientation=landscape' --output ran
 
 `orientation=auto` 优先使用 Client Hints 判定横竖比，缺少时根据 User-Agent 判断设备方向；不存在匹配方向时会降级为任意媒体。手动方向筛选没有匹配项时返回 `404`。
 
-## 索引策略
-
-`random_media` 保存对象键、媒体类型、图片方向和随机令牌。API 使用带索引的随机令牌范围查询来选择对象，而不是 `ORDER BY RAND()`，因此无需在每次请求中扫描或排序整个表。索引短暂滞后于 S3（至下一次同步）是这项性能优化的代价。
