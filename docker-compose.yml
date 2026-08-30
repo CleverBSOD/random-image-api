@@ -1,0 +1,84 @@
+name: random-image-api
+
+services:
+  init-db:
+    # Build locally from Dockerfile. Do not add an image: name here: some
+    # 1Panel versions try to pull named images before building them.
+    build:
+      context: .
+    env_file:
+      - .env
+    user: "0:0"
+    volumes:
+      - index-data:/var/lib/random-image-api
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        case "$${RANDOM_DB_DSN:-}" in
+          sqlite:*)
+            database_file="$${RANDOM_DB_DSN#sqlite:}"
+            case "$$database_file" in
+              /var/lib/random-image-api/*) ;;
+              *) echo "SQLite database files must be under /var/lib/random-image-api." >&2; exit 1 ;;
+            esac
+            mkdir -p "$$(dirname "$$database_file")"
+            touch "$$database_file"
+            chown -R www-data:www-data "$$(dirname "$$database_file")"
+            sqlite3 "$$database_file" < /var/www/html/schema-sqlite.sql
+            echo "SQLite index schema is ready: $$database_file"
+            ;;
+          mysql:*|pgsql:*)
+            echo "External database selected; import its schema before starting the stack."
+            ;;
+          *) echo "RANDOM_DB_DSN must use sqlite:, mysql:, or pgsql:." >&2; exit 1 ;;
+        esac
+    restart: "no"
+
+  web:
+    build:
+      context: .
+    env_file:
+      - .env
+    volumes:
+      - index-data:/var/lib/random-image-api
+    depends_on:
+      init-db:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8080}:80"
+    restart: unless-stopped
+
+  sync:
+    build:
+      context: .
+    env_file:
+      - .env
+    user: "www-data:www-data"
+    volumes:
+      - index-data:/var/lib/random-image-api
+    depends_on:
+      init-db:
+        condition: service_completed_successfully
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        interval="$${SYNC_INTERVAL_SECONDS:-600}"
+        case "$$interval" in
+          *[!0-9]*|'') echo "SYNC_INTERVAL_SECONDS must be a positive whole number." >&2; exit 1 ;;
+        esac
+        if [ "$$interval" -lt 60 ]; then
+          echo "SYNC_INTERVAL_SECONDS must be at least 60 seconds." >&2
+          exit 1
+        fi
+        while true; do
+          if ! php /var/www/html/sync.php; then
+            echo "Synchronization failed; retrying after $${interval}s." >&2
+          fi
+          sleep "$$interval"
+        done
+    restart: unless-stopped
+
+volumes:
+  index-data:

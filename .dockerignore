@@ -1,0 +1,8 @@
+.git
+.gitignore
+.env
+*.sqlite
+media
+docker
+docker-compose.yml
+DEPLOY-1PANEL.md

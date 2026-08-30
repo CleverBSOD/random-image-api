@@ -1,0 +1,14 @@
+Options -Indexes
+RewriteEngine On
+
+# Public endpoints. Query parameters are retained by Apache's rewrite engine.
+RewriteRule ^random/?$ random.php [QSA,L]
+RewriteRule ^healthz/?$ health.php [QSA,L]
+
+# Keep runtime configuration, maintenance scripts and SQL schemas private.
+<FilesMatch "^(?:config|database|MediaIndex|S3Storage|sync)\.php$">
+    Require all denied
+</FilesMatch>
+<FilesMatch "\.(?:sql|md)$">
+    Require all denied
+</FilesMatch>
